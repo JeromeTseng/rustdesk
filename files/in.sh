@@ -37,6 +37,7 @@ user)
   chown -R u /home/u/.config; mkdir -p /fb /run/user/$(id -u u); chown u /fb /run/user/$(id -u u) ;;
 desktop) # as u
   export DISPLAY=:87 XDG_RUNTIME_DIR=/run/user/$(id -u) LIBGL_ALWAYS_SOFTWARE=1
+  pkill -x Xvfb; pkill -x xterm; sleep 1; rm -f /tmp/.X87-lock
   setsid Xvfb :87 -screen 0 1280x800x24 -fbdir /fb >/tmp/xvfb.log 2>&1 </dev/null &
   sleep 3; dbus-daemon --session --fork --print-address > /tmp/bus; : > /tmp/typed
   setsid xterm -geometry 60x12+820+560 -e sh -c 'cat > /tmp/typed' >/dev/null 2>&1 </dev/null & sleep 1; ps -u u -o args= ;;
@@ -44,6 +45,14 @@ ui) # as u; $3 = command, $4 = name
   export DISPLAY=:87 XDG_RUNTIME_DIR=/run/user/$(id -u) LIBGL_ALWAYS_SOFTWARE=1 DBUS_SESSION_BUS_ADDRESS=$(cat /tmp/bus) APPIMAGE_EXTRACT_AND_RUN=1
   setsid $3 >/tmp/ui-$4.log 2>&1 </dev/null &
   sleep 25; ps -u u -o pid=,args= | grep -v "ps -u"; echo "-- output"; grep -avE "^flutter: " /tmp/ui-$4.log | tail -25 | cut -c1-300 ;;
+extra) # what a fix or a user would add
+  case $3 in
+    libpulse) pacman -S --noconfirm --needed libpulse ;;
+    suse-font) zypper -n install dejavu-fonts ;;
+    void-font) xbps-install -y dejavu-fonts-ttf pulseaudio libEGL libGLES ;;
+    epel) dnf install -y epel-release && dnf install -y libxdo ;;
+    nsl) ldconfig -p | grep -E "libnsl|libpulse"; /w/pkg/rd.AppImage --appimage-extract >/dev/null; cd squashfs-root && find . -name "libnsl*" -o -name "libwrap*"; for l in $(find . -name "*.so*" -type f); do readelf -d $l 2>/dev/null | grep -q "libnsl.so.1" && echo "needs libnsl.so.1: $l"; done; ls -ld /lib64 ;;
+  esac 2>&1 | tail -12 ;;
 killui) pkill -x rustdesk; pkill -f AppRun; sleep 2; pkill -9 -x rustdesk; true ;;
 server) # as u
   export DISPLAY=:87 XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=$(cat /tmp/bus) XDG_SESSION_TYPE=x11
