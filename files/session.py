@@ -2,7 +2,7 @@ import subprocess, sys, time
 import rd, message_pb2 as pb
 
 def box(cmd, **kw):
-    return subprocess.run(['docker', 'exec', '-u', 'u', '-e', 'DISPLAY=:87', 't', 'sh', '-c', cmd], capture_output=True, text=True, timeout=20, **kw).stdout
+    return subprocess.run(['docker', 'exec', '-u', 'u', '-e', 'DISPLAY=:87', 'box', 'sh', '-c', cmd], capture_output=True, text=True, timeout=20, **kw).stdout
 
 c = rd.Conn(); c.log_in(); print('login OK'); c.hold(4)
 print('frames in 4 s:', c.frames)
@@ -19,7 +19,7 @@ print('typed (want abcd中é):', repr(box('cat /tmp/typed')))
 c.send(pb.Message(clipboard=pb.Clipboard(content='from-controller'.encode(), format=pb.ClipboardFormat.Text))); c.hold(2)
 print('controller -> host clipboard:', repr(box('timeout 5 xclip -selection clipboard -o')))
 seen = []
-subprocess.run(['docker', 'exec', '-d', '-u', 'u', '-e', 'DISPLAY=:87', 't', 'sh', '-c', 'printf from-host | xclip -selection clipboard'])
+subprocess.run(['docker', 'exec', '-d', '-u', 'u', '-e', 'DISPLAY=:87', 'box', 'sh', '-c', 'printf from-host | xclip -selection clipboard'])
 end = time.time() + 6
 while time.time() < end:
     try: m = c.recv(0.5)
