@@ -57,5 +57,6 @@ killui) pkill -x rustdesk; pkill -f AppRun; sleep 2; pkill -9 -x rustdesk; true 
 server) # as u
   export DISPLAY=:87 XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=$(cat /tmp/bus) XDG_SESSION_TYPE=x11
   setsid rustdesk --server >/tmp/server.log 2>&1 </dev/null & sleep 8; ps -u u -o pid=,args= | grep -v "ps -u" ;;
+focus) export DISPLAY=:87; xdotool getwindowfocus; xprop -root _NET_ACTIVE_WINDOW; timeout 12 xinput test-xi2 --root > /tmp/xi 2>&1 & sleep 14; grep -c . /tmp/xi; grep -E 'EVENT|detail' /tmp/xi | paste - - | sort | uniq -c | head -20 ;;
 serverlog) tail -25 /tmp/server.log | cut -c1-300; for f in $(find /home/u/.local/share/logs -name '*.log' 2>/dev/null); do echo "== $f"; grep -aE "ERROR|WARN|panic|xdo|Failed" $f | tail -12 | cut -c1-260; done ;;
 esac
