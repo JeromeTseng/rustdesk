@@ -1,0 +1,46 @@
+name: e2e-distros
+# throwaway: the nightly packages (master c3ba6f9b8) on other Linux distributions
+on:
+  push:
+    branches: ['e2e/linux-distros']
+permissions: { contents: read }
+jobs:
+  t:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: ubuntu2404, img: 'ubuntu:24.04', f: apt }
+          - { n: debian13, img: 'debian:13', f: apt }
+          - { n: devuan5, img: 'devuan/devuan:daedalus', f: apt }
+          - { n: mint22, img: 'linuxmintd/mint22-amd64', f: apt }
+          - { n: fedora, img: 'fedora:latest', f: dnf }
+          - { n: rocky9, img: 'rockylinux/rockylinux:9', f: dnf }
+          - { n: rocky10, img: 'rockylinux/rockylinux:10', f: dnf }
+          - { n: arch, img: 'archlinux:latest', f: pacman }
+          - { n: artix, img: 'artixlinux/artixlinux:latest', f: pacman }
+          - { n: manjaro, img: 'manjarolinux/base:latest', f: pacman }
+          - { n: tumbleweed, img: 'opensuse/tumbleweed', f: zypper }
+          - { n: leap156, img: 'opensuse/leap:15.6', f: zypper }
+          - { n: leap160, img: 'opensuse/leap:16.0', f: zypper }
+          - { n: void, img: 'ghcr.io/void-linux/void-glibc-full:latest', f: xbps }
+    name: ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: test
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set +e
+          sudo apt-get update -q >/dev/null; sudo apt-get install -yq --no-install-recommends imagemagick python3-protobuf protobuf-compiler >/dev/null
+          mkdir -p pkg py; cd pkg
+          B=https://github.com/rustdesk/rustdesk/releases/download/nightly
+          curl -fsSLo rd.deb $B/rustdesk-1.5.5-x86_64.deb; curl -fsSLo rd.rpm $B/rustdesk-1.5.5-0.x86_64.rpm; curl -fsSLo rd-suse.rpm $B/rustdesk-1.5.5-0.x86_64-suse.rpm
+          curl -fsSLo rd.pkg.tar.zst $B/rustdesk-1.5.5-0-x86_64.pkg.tar.zst; curl -fsSLo rd.AppImage $B/rustdesk-1.5.5-x86_64.AppImage; chmod +x rd.AppImage; sha256sum *; cd ..
+          cp files/rd.py files/session.py files/message.proto py/; (cd py; protoc --python_out=. message.proto)
+          bash files/run.sh ${{ matrix.img }} ${{ matrix.f }} 2>&1 | tee result.txt
+          mkdir -p up; tar cz out | openssl smime -encrypt -aes256 -binary -outform DER -out up/out.tgz.p7 files/cert.pem; cp result.txt up/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'r-${{ matrix.n }}', path: up, retention-days: 3 }
